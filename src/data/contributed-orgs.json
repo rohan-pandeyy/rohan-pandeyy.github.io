@@ -1,0 +1,45 @@
+{
+  "orgs": [
+    {
+      "org": "AOSSIE-Org",
+      "logo": "/logos/orgs/AOSSIE-Org.png",
+      "count": 60
+    },
+    {
+      "org": "ohcnetwork",
+      "logo": "/logos/orgs/ohcnetwork.png",
+      "count": 3
+    },
+    {
+      "org": "activist-org",
+      "logo": "/logos/orgs/activist-org.png",
+      "count": 1
+    },
+    {
+      "org": "kubernetes",
+      "logo": "/logos/orgs/kubernetes.png",
+      "count": 1
+    },
+    {
+      "org": "meshery",
+      "logo": "/logos/orgs/meshery.png",
+      "count": 1
+    },
+    {
+      "org": "sugarlabs",
+      "logo": "/logos/orgs/sugarlabs.png",
+      "count": 0
+    },
+    {
+      "org": "thedesignnetwork",
+      "logo": "/logos/orgs/thedesignnetwork.jpg",
+      "count": 11
+    },
+    {
+      "org": "dss-bu",
+      "logo": "/logos/orgs/dss-bu.png",
+      "count": 8
+    }
+  ],
+  "skipped": []
+}
