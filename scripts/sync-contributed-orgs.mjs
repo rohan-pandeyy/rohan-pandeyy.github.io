@@ -6,7 +6,8 @@
 // account are dropped) and sorted by merged-PR count.
 //
 // If GitHub can't be reached, the last generated file is kept and the build
-// carries on. Set GITHUB_TOKEN to raise the API rate limit (optional).
+// carries on. Set GITHUB_TOKEN (shell, or a GITHUB_TOKEN= line in .env.local)
+// to raise the API rate limit; it needs no permissions and is optional.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -27,12 +28,23 @@ const OUT_FILE = path.join(root, "src/data/contributed-orgs.json");
 const LOGO_DIR = path.join(root, "public/logos/orgs");
 const LOGO_EXTS = ["png", "jpg", "jpeg", "svg", "webp"];
 
+// Reads only GITHUB_TOKEN from .env.local (git-ignored) if it isn't already set.
+function loadToken() {
+  if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
+  try {
+    const text = readFileSync(path.join(root, ".env.local"), "utf8");
+    const match = /^\s*GITHUB_TOKEN\s*=\s*["']?([^\s"']+)["']?\s*$/m.exec(text);
+    return match?.[1];
+  } catch {
+    return undefined;
+  }
+}
+const TOKEN = loadToken();
+
 const headers = {
   Accept: "application/vnd.github+json",
   "User-Agent": "portfolio-sync-contributed-orgs",
-  ...(process.env.GITHUB_TOKEN
-    ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
-    : {}),
+  ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}),
 };
 
 async function api(url) {
