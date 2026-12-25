@@ -16,6 +16,8 @@ import { mdxComponents } from "@/mdx-components";
 type Params = { params: Promise<{ slug: string }> };
 
 export async function generateStaticParams() {
+  // a static export needs at least one path, even while there are no posts
+  if (allPosts.length === 0) return [{ slug: "none" }];
   return allPosts.map((post) => ({ slug: getSlug(post) }));
 }
 

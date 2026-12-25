@@ -100,6 +100,8 @@ const styles = {
 } as const;
 
 export async function generateStaticParams() {
+    // a static export needs at least one path, even while there are no posts
+    if (allPosts.length === 0) return [{ slug: "none" }];
     return allPosts.map((post) => ({
         slug: post._meta.path.replace(/\.mdx$/, ""),
     }));
