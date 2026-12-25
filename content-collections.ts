@@ -35,6 +35,27 @@ const posts = defineCollection({
     },
 });
 
+// Long-form write-ups behind project cards, served at /projects/<file name>/.
+const projectPages = defineCollection({
+    name: "projectPages",
+    directory: "project-pages",
+    include: "**/*.mdx",
+    schema: z.object({
+        title: z.string(),
+        summary: z.string(),
+        role: z.string(),
+        year: z.string(),
+        tags: z.array(z.string()),
+        content: z.string(),
+    }),
+    transform: async (document, context) => {
+        const mdx = await compileMDX(context, document, {
+            remarkPlugins: [remarkGfm, remarkCodeMeta],
+        });
+        return { ...document, mdx, headings: extractHeadings(document.content) };
+    },
+});
+
 export default defineConfig({
-    collections: [posts],
+    collections: [posts, projectPages],
 });

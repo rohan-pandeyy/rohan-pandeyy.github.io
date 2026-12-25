@@ -1,0 +1,150 @@
+---
+title: "Enterprise Knowledge Graph Assistant"
+summary: "An agentic GraphRAG system that answers natural-language questions about operational data and internal documentation, with citations and every claim checked against what was retrieved."
+role: "Independently designed and built"
+year: "2026"
+tags: ["GraphRAG", "Knowledge Graphs", "Agentic AI", "Neo4j", "LLM Evaluation"]
+---
+
+<Callout variant="tldr" title="The short version">
+
+- **The problem:** operational knowledge is spread across structured fields, relationships, change history and free text. No single retrieval technique covers all of it.
+- **The approach:** a hybrid, agentic GraphRAG system in which the language model proposes and deterministic code checks.
+- **My part:** I designed and built the system independently.
+
+This is internal work, so there is no source code or demo to link. Every example below uses invented data.
+
+</Callout>
+
+## The problem
+
+A useful question often needs meaning *and* exactness at once: "find issues like this one, then tell me who handled them and how long each took." The first half is a similarity problem. The second is joining, filtering and arithmetic.
+
+It helps to look at what each technique does when used alone.
+
+| Technique alone | Where it falls short |
+|---|---|
+| Vector RAG | Finds similar passages, but cannot count, aggregate, filter exactly or traverse relationships |
+| Text-to-query generation | Can count and traverse, but the model guesses stored spellings, codes and relationship directions |
+| Keyword search | Misses paraphrase and has no notion of relationships |
+
+<RetrievalComparison />
+
+## Why a knowledge graph
+
+Relationships and history are data. In a graph, work items, people, components and places become shared entities, so records that started in different places can be connected and traversed. That is what turns a pile of separate sources into something an agent can explore.
+
+## Architecture
+
+The application is a modular monolith built as vertical feature slices with ports-and-adapters boundaries. One composition root wires concrete vendors to interfaces, and automated import contracts stop features from depending on a provider directly.
+
+<ArchitectureDiagram />
+
+## Building the graph
+
+A separate ingestion pipeline brings structured and unstructured sources together: issue-tracker tickets, emails, meeting information and the outputs of other analysis pipelines.
+
+1. **Collect** data from each source.
+2. **Preprocess** it: normalise, standardise, handle personal data and fingerprint content with SHA-based hashing.
+3. **Select** only new or changed data, so finished work is not repeated.
+4. **Construct** nodes and relationships and write them to the graph.
+5. **Index** it: generate embeddings and build 1536-dimension vector indexes.
+
+### Teaching the assistant the graph's shape
+
+The assistant does not carry the schema in hand-written prompts. It builds a **semantic catalog** from the live database: it reads labels, relationships, property types and indexes, profiles sample values, merges in descriptions, synonyms and glossary terms, then versions the result. A failed refresh leaves the previous version active. The resolver, query writer, executor and autocomplete all read this one catalog.
+
+## One question, end to end
+
+A bounded workflow of specialised model roles (router, planner, query writer, judge and synthesizer) is surrounded by deterministic code. Independent sub-questions run in parallel, and every loop has a budget with a reserve held back so an answer can still be written.
+
+<LifecycleWalkthrough />
+
+## Semantic anchoring, then traversal
+
+This is the retrieval idea the system rests on.
+
+- **Semantic search finds where to start.** Vector search over records and text passages returns candidates, and passage hits are mapped back to their owning record.
+- **Graph queries do the exact work.** The candidates become *anchors*. The system binds their identifiers as a query parameter, so the model never copies an identifier, and the query traverses, filters and aggregates from there.
+- **Literal text is different.** If someone asks for records containing a specific phrase, a text condition runs over all of them, because nearest-neighbour results would miss matches.
+
+Before any of that, the user's words have to match what is stored. The resolver combines names and synonyms, exact keys, full-text, vector and fuzzy matching, and rewards agreement between methods. Its results also gate the query: a filter value normally has to be one the system has seen in the graph.
+
+## Running model-written queries safely
+
+A generated query is untrusted code. It passes through layers before it returns a single row:
+
+1. A purpose-built lexer and static analyser rejects write clauses and procedures that are not allow-listed.
+2. Variable-length traversals are bounded.
+3. It is checked against the catalog and the resolved values.
+4. The database's own query plan must report it as read-only.
+5. A bounded repair loop feeds back precise errors.
+6. It queues for a slot, then runs in a read-mode transaction with row, size and time limits.
+
+A query can also run perfectly and answer a slightly different question, such as a breakdown silently cut to ten rows. So the planner writes an **answer contract** (shape, measure, unit, filters, time window, grouping and limit) and code compares the query against it.
+
+## "Not found" has to be earned
+
+An empty result, or a zero, is treated as *possibly a bad query*. The system works through an ordered recovery strategy: it re-checks filter values, tries other relationship paths, searches by meaning and looks in documentation for other vocabulary.
+
+Only then may it say that something was not found. If a step did not run, a source was down or a budget ran out, it reports an **incomplete search** instead. "There is no such data" and "my search failed" are different answers.
+
+## Checking every claim
+
+Grounding is not left to a prompt instruction. After the draft streams, a deterministic verifier splits it into claims, extracts numbers, identifiers, names and dates, and checks them against the cited evidence, allowing simple derivations such as sums. Invalid citations are removed and unsupported claims are visibly marked. It makes no model call, so the same input gives the same verdict.
+
+<ClaimCheck />
+
+## Evaluation
+
+I scored the assistant on 214 golden questions, each with a grounded reference answer computed by running a verification query at evaluation time, so that changing data is not counted as a model error. Scoring used DeepEval with an LLM judge and a 0.8 threshold.
+
+<StatGrid>
+  <Stat value="0.973" label="Faithfulness" note="Mean score" />
+  <Stat value="94.9%" label="Met 0.8 faithfulness" note="203 of 214" />
+  <Stat value="0.918" label="Answer relevancy" note="Mean score" />
+  <Stat value="84.1%" label="Met 0.8 relevancy" note="180 of 214" />
+</StatGrid>
+
+Faithfulness measures whether an answer's claims are supported by the context. It is not the same as accuracy.
+
+Three further metrics were scored on the **verified reference context**, not on what the assistant retrieved. They describe the quality of the benchmark, not the retriever.
+
+| Benchmark check | Mean | Met 0.8 |
+|---|---|---|
+| Contextual precision | 0.977 | 97.7% |
+| Contextual recall | 1.000 | 100.0% |
+| Contextual relevancy | 0.895 | 79.9% |
+
+## Trade-offs and limits
+
+- **More machinery.** More components and more latency than single-shot RAG, in return for answers that can be traced.
+- **Facts, not meaning.** The verifier can miss a true number attached to the wrong statement.
+- **Inspectable by design.** Progress, evidence, queries and a step trace are stored with each turn, so feedback can be tied to how an answer was made.
+- **Defence in depth.** Retrieved text is treated as untrusted data, and output is filtered before it reaches the user.
+
+## Stack
+
+| Area | Technology |
+|---|---|
+| Backend | Python 3.12, FastAPI, Pydantic, SQLAlchemy, Alembic |
+| Application database | PostgreSQL in production |
+| Orchestration | LangGraph |
+| Graph and search | Neo4j, Cypher, native vector and full-text indexes |
+| Models | LLMs through Amazon Bedrock, configurable per role, with a Cohere embedding model |
+| Matching | RapidFuzz |
+| Frontend | React 19, TypeScript, Vite, API types generated from OpenAPI |
+| Quality | An extensive automated test suite, including property-based and architecture tests |
+
+### AWS infrastructure
+
+The backend and its infrastructure are built around AWS services.
+
+| Service | Role |
+|---|---|
+| Amazon EC2 | Hosts the application and runs Neo4j |
+| Amazon EBS | Persistent block storage for Neo4j data |
+| Amazon RDS | Managed PostgreSQL for the application database |
+| Amazon Bedrock | Model access for the AI features |
+| Amazon CloudWatch | Monitoring and logging |
+| AWS Secrets Manager | Credentials and secrets |

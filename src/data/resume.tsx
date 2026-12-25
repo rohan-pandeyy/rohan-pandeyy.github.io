@@ -255,6 +255,35 @@ export const DATA = {
   ],
   projects: [
     {
+      // Internal work: no source link, only the write-up in project-pages/.
+      title: "Enterprise Knowledge Graph Assistant",
+      href: "/projects/enterprise-knowledge-graph-assistant/",
+      dates: "2026",
+      active: true,
+      description:
+        "An agentic GraphRAG system that answers natural-language questions over a knowledge graph of operational data and internal documentation. The language model proposes and deterministic code checks: queries are validated before they run and claims are verified against the evidence. Averaged 0.973 faithfulness across 214 golden questions. Designed and built independently.",
+      technologies: [
+        "Python",
+        "FastAPI",
+        "LangGraph",
+        "Neo4j",
+        "Cypher",
+        "GraphRAG",
+        "Amazon Bedrock",
+        "React",
+        "TypeScript",
+      ],
+      links: [
+        {
+          type: "Details",
+          href: "/projects/enterprise-knowledge-graph-assistant/",
+          icon: <Icons.globe className="size-3" />,
+        },
+      ],
+      image: "/images/projects/knowledge-graph.svg",
+      video: "",
+    },
+    {
       title: "PictoPy",
       href: "https://github.com/AOSSIE-Org/PictoPy",
       dates: "July 2025 - Present",
